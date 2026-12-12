@@ -16,7 +16,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = create_client(
         "openai",
         std::env::var("OPENAI_API_KEY")?,
-        "gpt-4",
+        "gpt-6-luna",
         config,
     )?;
 

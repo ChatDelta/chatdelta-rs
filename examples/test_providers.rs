@@ -16,14 +16,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Test OpenAI if API key exists
     if let Ok(openai_key) = env::var("OPENAI_API_KEY") {
         println!("Testing OpenAI...");
-        let client = create_client("openai", &openai_key, "gpt-4o-mini", config.clone())?;
+        let client = create_client("openai", &openai_key, "gpt-6-luna", config.clone())?;
         match client.send_prompt(test_prompt).await {
             Ok(response) => println!("OpenAI response: {}", response),
             Err(e) => eprintln!("OpenAI error: {}", e),
         }
     } else if let Ok(openai_key) = env::var("CHATGPT_API_KEY") {
         println!("Testing OpenAI...");
-        let client = create_client("openai", &openai_key, "gpt-4o-mini", config.clone())?;
+        let client = create_client("openai", &openai_key, "gpt-6-luna", config.clone())?;
         match client.send_prompt(test_prompt).await {
             Ok(response) => println!("OpenAI response: {}", response),
             Err(e) => eprintln!("OpenAI error: {}", e),

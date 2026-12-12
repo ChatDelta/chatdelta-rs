@@ -348,7 +348,7 @@ impl AiOrchestrator {
         
         // Adjust for model capabilities
         let capability_factor = match model {
-            "gpt-4" => 1.2,
+            "gpt-6-luna" => 1.2,
             "claude-3-opus" => 1.15,
             "gemini-1.5-pro" => 1.1,
             _ => 1.0,
@@ -443,7 +443,7 @@ impl AiOrchestrator {
             if let Ok(response) = result {
                 let tokens = (response.len() / 4) as f32; // Rough estimate
                 let rate = match model.as_str() {
-                    "gpt-4" => 0.03,
+                    "gpt-6-luna" => 0.03,
                     "claude-3-opus" => 0.025,
                     "gemini-1.5-pro" => 0.02,
                     _ => 0.01,
@@ -458,7 +458,7 @@ impl AiOrchestrator {
     fn detect_capabilities() -> HashMap<String, ModelCapabilities> {
         let mut caps = HashMap::new();
         
-        caps.insert("gpt-4".to_string(), ModelCapabilities {
+        caps.insert("gpt-6-luna".to_string(), ModelCapabilities {
             name: "GPT-4".to_string(),
             strengths: vec![Strength::Reasoning, Strength::CodeGeneration, Strength::Analysis],
             avg_latency_ms: 2000,

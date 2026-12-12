@@ -18,7 +18,7 @@ pub struct ChatGpt {
     http: Client,
     /// API key for authenticating with OpenAI
     key: String,
-    /// Model name to call, e.g. `"gpt-4"`
+    /// Model name to call, e.g. `"gpt-6-luna"`
     model: String,
     /// Configuration for the client
     config: ClientConfig,

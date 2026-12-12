@@ -50,7 +50,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .max_tokens(1024)
         .build();
     
-    let client = create_client("openai", "your-api-key", "gpt-4o", config)?;
+    let client = create_client("openai", "your-api-key", "gpt-6-luna", config)?;
     let response = client.send_prompt("Hello, world!").await?;
     println!("{}", response);
     
@@ -97,7 +97,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build();
     
     let clients = vec![
-        create_client("openai", "openai-key", "gpt-4o", config.clone())?,
+        create_client("openai", "openai-key", "gpt-6-luna", config.clone())?,
         create_client("anthropic", "claude-key", "claude-3-5-sonnet-20241022", config.clone())?,
         create_client("google", "gemini-key", "gemini-1.5-pro", config)?,
     ];
@@ -131,7 +131,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .temperature(0.8)
         .build();
     
-    let client = create_client("openai", "your-api-key", "gpt-4o", config)?;
+    let client = create_client("openai", "your-api-key", "gpt-6-luna", config)?;
     
     if client.supports_streaming() {
         let mut stream = client.stream_prompt("Tell me a story").await?;
@@ -168,7 +168,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .temperature(0.8)
         .build();
     
-    let client = create_client("openai", "your-api-key", "gpt-4o", config)?;
+    let client = create_client("openai", "your-api-key", "gpt-6-luna", config)?;
     
     // Create a channel for receiving stream chunks
     let (tx, mut rx) = mpsc::unbounded_channel::<StreamChunk>();
@@ -198,7 +198,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### OpenAI
 - Provider: `"openai"`, `"gpt"`, or `"chatgpt"`
-- Models: `"gpt-4"`, `"gpt-3.5-turbo"`, etc.
+- Models: `"gpt-6.2-sol"`, `"gpt-6-luna"`, etc.
 - API Key: OpenAI API key
 
 ### Google Gemini

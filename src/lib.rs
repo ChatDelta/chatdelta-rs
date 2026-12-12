@@ -18,7 +18,7 @@
 //!         .max_tokens(1024)
 //!         .build();
 //!     
-//!     let client = create_client("openai", "your-api-key", "gpt-4o", config)?;
+//!     let client = create_client("openai", "your-api-key", "gpt-6-luna", config)?;
 //!     let response = client.send_prompt("Hello, world!").await?;
 //!     println!("{}", response);
 //!     
@@ -364,7 +364,7 @@ pub struct StreamChunk {
 /// # use chatdelta::{ChatSession, create_client, ClientConfig};
 /// # #[tokio::main]
 /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let client = create_client("openai", "key", "gpt-4", ClientConfig::default())?;
+/// let client = create_client("openai", "key", "gpt-6-luna", ClientConfig::default())?;
 /// let mut session = ChatSession::with_system_message(client, "You are a helpful assistant.");
 /// 
 /// let response1 = session.send("What is Rust?").await?;
@@ -467,7 +467,7 @@ impl ChatSession {
     /// # use chatdelta::{ChatSession, Message, create_client, ClientConfig};
     /// # #[tokio::main]
     /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let client = create_client("openai", "key", "gpt-4o", ClientConfig::default())?;
+    /// # let client = create_client("openai", "key", "gpt-6-luna", ClientConfig::default())?;
     /// # let mut session = ChatSession::new(client);
     /// let saved: Vec<Message> = serde_json::from_str(&std::fs::read_to_string("session.json")?)?;
     /// session.load_history(saved);
@@ -594,7 +594,7 @@ pub trait AiClient: Send + Sync {
 ///
 /// * `provider` - The AI provider: "openai", "google"/"gemini", or "anthropic"/"claude"
 /// * `api_key` - The API key for the provider
-/// * `model` - The model name (e.g., "gpt-4", "claude-3-sonnet-20240229", "gemini-1.5-pro")
+/// * `model` - The model name (e.g., "gpt-6-luna", "claude-3-sonnet-20240229", "gemini-1.5-pro")
 /// * `config` - Configuration for timeouts, retries, and generation parameters
 ///
 /// # Example
@@ -604,7 +604,7 @@ pub trait AiClient: Send + Sync {
 /// use std::time::Duration;
 ///
 /// let config = ClientConfig::default();
-/// let client = create_client("openai", "your-api-key", "gpt-4", config)?;
+/// let client = create_client("openai", "your-api-key", "gpt-6-luna", config)?;
 /// # Ok::<(), chatdelta::ClientError>(())
 /// ```
 pub fn create_client(
@@ -667,7 +667,7 @@ pub fn create_client(
 /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let config = ClientConfig::default();
 /// let clients = vec![
-///     create_client("openai", "key1", "gpt-4", config.clone())?,
+///     create_client("openai", "key1", "gpt-6-luna", config.clone())?,
 ///     create_client("anthropic", "key2", "claude-3-sonnet-20240229", config)?,
 /// ];
 ///
@@ -730,7 +730,7 @@ pub async fn execute_parallel(
 /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let config = ClientConfig::default();
 /// let clients = vec![
-///     create_client("openai", "key1", "gpt-4o", config.clone())?,
+///     create_client("openai", "key1", "gpt-6-luna", config.clone())?,
 ///     create_client("anthropic", "key2", "claude-sonnet-4-6", config)?,
 /// ];
 ///
@@ -822,7 +822,7 @@ pub async fn execute_parallel_conversation(
 /// # #[tokio::main]
 /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let config = ClientConfig::default();
-/// let summarizer = create_client("openai", "your-key", "gpt-4", config)?;
+/// let summarizer = create_client("openai", "your-key", "gpt-6-luna", config)?;
 ///
 /// let responses = vec![
 ///     ("GPT-4".to_string(), "Response from GPT-4...".to_string()),

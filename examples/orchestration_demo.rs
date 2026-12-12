@@ -19,7 +19,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     
     // Add available AI models
     if let Ok(key) = std::env::var("OPENAI_API_KEY") {
-        clients.push(create_client("openai", &key, "gpt-4", config.clone())?);
+        clients.push(create_client("openai", &key, "gpt-6-luna", config.clone())?);
         println!("✅ Added GPT-4");
     }
     
