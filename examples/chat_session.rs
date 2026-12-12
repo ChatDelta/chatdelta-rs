@@ -15,13 +15,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Create a client
     let client = create_client(
         "openai",
-        std::env::var("OPENAI_API_KEY")?,
-        "gpt-4",
+        &std::env::var("OPENAI_API_KEY")?,
+        "gpt-6-luna",
         config,
     )?;
 
     // Create a chat session
-    let mut session = ChatSession::new(Box::new(client));
+    let mut session = ChatSession::new(client);
 
     // First message
     println!("User: What are the main benefits of Rust's ownership system?");
@@ -43,7 +43,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .send_with_metadata("How does this compare to garbage collection?")
         .await?;
     println!("Assistant: {}", response_with_metadata.content);
-    
+
     // Show conversation stats
     println!("\n--- Conversation Stats ---");
     println!("Messages in history: {}", session.history().len());
@@ -53,7 +53,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Clear conversation and start fresh with a new topic
     session.reset_with_system("You are a helpful assistant specializing in web development.");
-    
+
     println!("\n--- New Conversation ---");
     println!("User: What's the difference between REST and GraphQL?");
     let response = session

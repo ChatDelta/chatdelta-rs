@@ -1,16 +1,16 @@
 //! OpenAI ChatGPT client implementation
 
 use crate::{
-    execute_with_retry, sse::sse_stream, AiClient, AiResponse, ApiError, ApiErrorType, ClientConfig,
-    ClientError, Conversation, Message, ParseError, ParseErrorType, ResponseMetadata,
+    execute_with_retry, sse::sse_stream, AiClient, AiResponse, ApiError, ApiErrorType,
+    ClientConfig, ClientError, Conversation, Message, ParseError, ParseErrorType, ResponseMetadata,
     StreamChunk,
 };
 use async_trait::async_trait;
 use futures::stream::{BoxStream, StreamExt};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use std::time::Instant;
 use std::sync::Arc;
+use std::time::Instant;
 
 /// Client for OpenAI's ChatGPT models
 pub struct ChatGpt {
@@ -18,7 +18,7 @@ pub struct ChatGpt {
     http: Client,
     /// API key for authenticating with OpenAI
     key: String,
-    /// Model name to call, e.g. `"gpt-4"`
+    /// Model name to call, e.g. `"gpt-6-luna"`
     model: String,
     /// Configuration for the client
     config: ClientConfig,
@@ -58,7 +58,7 @@ impl AiClient for ChatGpt {
     fn model(&self) -> &str {
         &self.model
     }
-    
+
     async fn send_prompt_with_metadata(&self, prompt: &str) -> Result<AiResponse, ClientError> {
         let conversation = Conversation {
             messages: vec![Message::user(prompt)],
@@ -83,7 +83,7 @@ impl AiClient for ChatGpt {
             #[serde(skip_serializing_if = "Option::is_none")]
             temperature: Option<f32>,
             #[serde(skip_serializing_if = "Option::is_none")]
-            max_tokens: Option<u32>,
+            max_completion_tokens: Option<u32>,
             #[serde(skip_serializing_if = "Option::is_none")]
             top_p: Option<f32>,
             #[serde(skip_serializing_if = "Option::is_none")]
@@ -127,7 +127,7 @@ impl AiClient for ChatGpt {
         }
 
         let mut messages = Vec::new();
-        
+
         // Add system message if configured
         if let Some(system_msg) = &self.config.system_message {
             messages.push(ApiMessage {
@@ -135,7 +135,7 @@ impl AiClient for ChatGpt {
                 content: system_msg,
             });
         }
-        
+
         // Add conversation messages
         for msg in &conversation.messages {
             messages.push(ApiMessage {
@@ -144,14 +144,16 @@ impl AiClient for ChatGpt {
             });
         }
 
+        // Reasoning models reject sampling params at their default effort.
+        let sampling = !is_reasoning_model(&self.model);
         let body = Request {
             model: &self.model,
             messages,
-            temperature: self.config.temperature,
-            max_tokens: self.config.max_tokens,
-            top_p: self.config.top_p,
-            frequency_penalty: self.config.frequency_penalty,
-            presence_penalty: self.config.presence_penalty,
+            temperature: sampling.then_some(self.config.temperature).flatten(),
+            max_completion_tokens: self.config.max_tokens,
+            top_p: sampling.then_some(self.config.top_p).flatten(),
+            frequency_penalty: sampling.then_some(self.config.frequency_penalty).flatten(),
+            presence_penalty: sampling.then_some(self.config.presence_penalty).flatten(),
         };
 
         let start_time = Instant::now();
@@ -162,7 +164,7 @@ impl AiClient for ChatGpt {
             } else {
                 "https://api.openai.com/v1/chat/completions".to_string()
             };
-            
+
             let response = self
                 .http
                 .post(&url)
@@ -238,14 +240,14 @@ impl AiClient for ChatGpt {
         let response = self.send_conversation_with_metadata(conversation).await?;
         Ok(response.content)
     }
-    
+
     async fn send_prompt_streaming(
         &self,
         prompt: &str,
         tx: tokio::sync::mpsc::UnboundedSender<StreamChunk>,
     ) -> Result<(), ClientError> {
         let mut stream = self.stream_prompt(prompt).await?;
-        
+
         while let Some(result) = stream.next().await {
             match result {
                 Ok(chunk) => {
@@ -259,7 +261,7 @@ impl AiClient for ChatGpt {
                 Err(e) => return Err(e),
             }
         }
-        
+
         Ok(())
     }
 
@@ -291,7 +293,7 @@ impl AiClient for ChatGpt {
             #[serde(skip_serializing_if = "Option::is_none")]
             temperature: Option<f32>,
             #[serde(skip_serializing_if = "Option::is_none")]
-            max_tokens: Option<u32>,
+            max_completion_tokens: Option<u32>,
             #[serde(skip_serializing_if = "Option::is_none")]
             top_p: Option<f32>,
             #[serde(skip_serializing_if = "Option::is_none")]
@@ -332,7 +334,7 @@ impl AiClient for ChatGpt {
         }
 
         let mut messages = Vec::new();
-        
+
         // Add system message if configured
         if let Some(system_msg) = &self.config.system_message {
             messages.push(ApiMessage {
@@ -340,7 +342,7 @@ impl AiClient for ChatGpt {
                 content: system_msg,
             });
         }
-        
+
         // Add conversation messages
         for msg in &conversation.messages {
             messages.push(ApiMessage {
@@ -349,15 +351,17 @@ impl AiClient for ChatGpt {
             });
         }
 
+        // Reasoning models reject sampling params at their default effort.
+        let sampling = !is_reasoning_model(&self.model);
         let body = Request {
             model: &self.model,
             messages,
             stream: true,
-            temperature: self.config.temperature,
-            max_tokens: self.config.max_tokens,
-            top_p: self.config.top_p,
-            frequency_penalty: self.config.frequency_penalty,
-            presence_penalty: self.config.presence_penalty,
+            temperature: sampling.then_some(self.config.temperature).flatten(),
+            max_completion_tokens: self.config.max_tokens,
+            top_p: sampling.then_some(self.config.top_p).flatten(),
+            frequency_penalty: sampling.then_some(self.config.frequency_penalty).flatten(),
+            presence_penalty: sampling.then_some(self.config.presence_penalty).flatten(),
         };
 
         let url = if let Some(base_url) = &self.config.base_url {
@@ -376,7 +380,10 @@ impl AiClient for ChatGpt {
 
         if !response.status().is_success() {
             let status = response.status();
-            let error_text = response.text().await.unwrap_or_else(|_| "Unknown error".to_string());
+            let error_text = response
+                .text()
+                .await
+                .unwrap_or_else(|_| "Unknown error".to_string());
             return Err(ClientError::Api(ApiError {
                 message: format!("OpenAI API error ({}): {}", status, error_text),
                 status_code: Some(status.as_u16()),
@@ -387,66 +394,102 @@ impl AiClient for ChatGpt {
         // Parse SSE stream
         let sse_stream = sse_stream(response);
         let start_time = Arc::new(std::sync::Mutex::new(Instant::now()));
-        
-        let stream = sse_stream
-            .filter_map(move |event| {
-                let start_time = Arc::clone(&start_time);
-                async move {
-                    match event {
-                        Ok(sse_event) => {
-                            // Skip non-data events
-                            if sse_event.data.trim() == "[DONE]" {
-                                return None;
-                            }
-                            
-                            // Parse the JSON data
-                            match serde_json::from_str::<StreamResponse>(&sse_event.data) {
-                                Ok(response) => {
-                                    if let Some(choice) = response.choices.first() {
-                                        let content = choice.delta.content.clone().unwrap_or_default();
-                                        let finished = choice.finish_reason.is_some();
-                                        
-                                        // Build metadata if this is the final chunk
-                                        let metadata = if finished {
-                                            let latency_ms = start_time.lock().unwrap().elapsed().as_millis() as u64;
-                                            Some(ResponseMetadata {
-                                                model_used: response.model,
-                                                prompt_tokens: response.usage.as_ref().and_then(|u| u.prompt_tokens),
-                                                completion_tokens: response.usage.as_ref().and_then(|u| u.completion_tokens),
-                                                total_tokens: response.usage.as_ref().and_then(|u| u.total_tokens),
-                                                finish_reason: choice.finish_reason.clone(),
-                                                safety_ratings: None,
-                                                request_id: response.id,
-                                                latency_ms: Some(latency_ms),
-                                            })
-                                        } else {
-                                            None
-                                        };
-                                        
-                                        Some(Ok(StreamChunk {
-                                            content,
-                                            finished,
-                                            metadata,
-                                        }))
+
+        let stream = sse_stream.filter_map(move |event| {
+            let start_time = Arc::clone(&start_time);
+            async move {
+                match event {
+                    Ok(sse_event) => {
+                        // Skip non-data events
+                        if sse_event.data.trim() == "[DONE]" {
+                            return None;
+                        }
+
+                        // Parse the JSON data
+                        match serde_json::from_str::<StreamResponse>(&sse_event.data) {
+                            Ok(response) => {
+                                if let Some(choice) = response.choices.first() {
+                                    let content = choice.delta.content.clone().unwrap_or_default();
+                                    let finished = choice.finish_reason.is_some();
+
+                                    // Build metadata if this is the final chunk
+                                    let metadata = if finished {
+                                        let latency_ms =
+                                            start_time.lock().unwrap().elapsed().as_millis() as u64;
+                                        Some(ResponseMetadata {
+                                            model_used: response.model,
+                                            prompt_tokens: response
+                                                .usage
+                                                .as_ref()
+                                                .and_then(|u| u.prompt_tokens),
+                                            completion_tokens: response
+                                                .usage
+                                                .as_ref()
+                                                .and_then(|u| u.completion_tokens),
+                                            total_tokens: response
+                                                .usage
+                                                .as_ref()
+                                                .and_then(|u| u.total_tokens),
+                                            finish_reason: choice.finish_reason.clone(),
+                                            safety_ratings: None,
+                                            request_id: response.id,
+                                            latency_ms: Some(latency_ms),
+                                        })
                                     } else {
                                         None
-                                    }
-                                }
-                                Err(e) => {
-                                    // Log parsing error but continue stream
-                                    eprintln!("Failed to parse SSE data: {}, data: {}", e, sse_event.data);
+                                    };
+
+                                    Some(Ok(StreamChunk {
+                                        content,
+                                        finished,
+                                        metadata,
+                                    }))
+                                } else {
                                     None
                                 }
                             }
+                            Err(e) => {
+                                // Log parsing error but continue stream
+                                eprintln!(
+                                    "Failed to parse SSE data: {}, data: {}",
+                                    e, sse_event.data
+                                );
+                                None
+                            }
                         }
-                        Err(e) => Some(Err(ClientError::Stream(crate::StreamError {
-                            message: format!("SSE stream error: {}", e),
-                            error_type: crate::StreamErrorType::Other,
-                        }))),
                     }
+                    Err(e) => Some(Err(ClientError::Stream(crate::StreamError {
+                        message: format!("SSE stream error: {}", e),
+                        error_type: crate::StreamErrorType::Other,
+                    }))),
                 }
-            });
+            }
+        });
 
         Ok(Box::pin(stream))
+    }
+}
+
+/// Whether `model` is an OpenAI reasoning model (GPT-5, GPT-6 or the
+/// o-series). These reject temperature and top_p at their default
+/// reasoning effort, so the client leaves those parameters out.
+fn is_reasoning_model(model: &str) -> bool {
+    let m = model.to_ascii_lowercase();
+    ["gpt-5", "gpt-6", "o1", "o3", "o4"]
+        .iter()
+        .any(|prefix| m.starts_with(prefix))
+}
+
+#[cfg(test)]
+mod reasoning_model_tests {
+    use super::is_reasoning_model;
+
+    #[test]
+    fn detects_reasoning_models() {
+        assert!(is_reasoning_model("gpt-6-luna"));
+        assert!(is_reasoning_model("gpt-6.2-sol"));
+        assert!(is_reasoning_model("o3-mini"));
+        assert!(!is_reasoning_model("gpt-4.1"));
+        assert!(!is_reasoning_model("gpt-4o"));
     }
 }

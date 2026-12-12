@@ -35,37 +35,40 @@ impl ClientMetrics {
             cache_misses: Arc::new(AtomicU64::new(0)),
         }
     }
-    
+
     /// Record a request and its outcome
     pub fn record_request(&self, success: bool, latency_ms: u64, tokens: Option<u32>) {
         self.requests_total.fetch_add(1, Ordering::Relaxed);
-        self.total_latency_ms.fetch_add(latency_ms, Ordering::Relaxed);
-        
+        self.total_latency_ms
+            .fetch_add(latency_ms, Ordering::Relaxed);
+
         if success {
             self.requests_successful.fetch_add(1, Ordering::Relaxed);
         } else {
             self.requests_failed.fetch_add(1, Ordering::Relaxed);
         }
-        
+
         if let Some(tokens) = tokens {
-            self.total_tokens_used.fetch_add(tokens as u64, Ordering::Relaxed);
+            self.total_tokens_used
+                .fetch_add(tokens as u64, Ordering::Relaxed);
         }
     }
-    
+
     /// Record a cache hit
     pub fn record_cache_hit(&self) {
         self.cache_hits.fetch_add(1, Ordering::Relaxed);
     }
-    
+
     /// Record a cache miss
     pub fn record_cache_miss(&self) {
         self.cache_misses.fetch_add(1, Ordering::Relaxed);
     }
-    
+
     /// Get a snapshot of current metrics
     pub fn get_stats(&self) -> MetricsSnapshot {
         let total = self.requests_total.load(Ordering::Relaxed);
-        let cache_total = self.cache_hits.load(Ordering::Relaxed) + self.cache_misses.load(Ordering::Relaxed);
+        let cache_total =
+            self.cache_hits.load(Ordering::Relaxed) + self.cache_misses.load(Ordering::Relaxed);
 
         MetricsSnapshot {
             requests_total: total,
@@ -73,16 +76,22 @@ impl ClientMetrics {
             requests_failed: self.requests_failed.load(Ordering::Relaxed),
             success_rate: if total > 0 {
                 self.requests_successful.load(Ordering::Relaxed) as f64 / total as f64
-            } else { 0.0 },
+            } else {
+                0.0
+            },
             average_latency_ms: if total > 0 {
                 Some(self.total_latency_ms.load(Ordering::Relaxed) as f64 / total as f64)
-            } else { None },
+            } else {
+                None
+            },
             total_tokens_used: self.total_tokens_used.load(Ordering::Relaxed),
             cache_hits: self.cache_hits.load(Ordering::Relaxed),
             cache_misses: self.cache_misses.load(Ordering::Relaxed),
             cache_hit_rate: if cache_total > 0 {
                 self.cache_hits.load(Ordering::Relaxed) as f64 / cache_total as f64
-            } else { 0.0 },
+            } else {
+                0.0
+            },
         }
     }
 
@@ -90,7 +99,7 @@ impl ClientMetrics {
     pub fn snapshot(&self) -> MetricsSnapshot {
         self.get_stats()
     }
-    
+
     /// Reset all metrics to zero
     pub fn reset(&self) {
         self.requests_total.store(0, Ordering::Relaxed);
@@ -120,7 +129,8 @@ pub struct MetricsSnapshot {
 impl MetricsSnapshot {
     /// Get a human-readable summary of the metrics
     pub fn summary(&self) -> String {
-        let latency_str = self.average_latency_ms
+        let latency_str = self
+            .average_latency_ms
             .map(|l| format!("{:.0}ms", l))
             .unwrap_or_else(|| "N/A".to_string());
 
@@ -149,7 +159,7 @@ impl RequestTimer {
             metrics,
         }
     }
-    
+
     /// Complete the request and record metrics
     pub fn complete(self, success: bool, tokens: Option<u32>) {
         let latency_ms = self.start.elapsed().as_millis() as u64;
@@ -160,35 +170,37 @@ impl RequestTimer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_metrics_recording() {
         let metrics = ClientMetrics::new();
-        
+
         // Record some successful requests
         metrics.record_request(true, 100, Some(50));
         metrics.record_request(true, 200, Some(75));
-        
+
         // Record a failed request
         metrics.record_request(false, 50, None);
-        
+
         let stats = metrics.get_stats();
         assert_eq!(stats.requests_total, 3);
         assert_eq!(stats.requests_successful, 2);
         assert_eq!(stats.requests_failed, 1);
-        assert!(stats.average_latency_ms.unwrap() > 116.0 && stats.average_latency_ms.unwrap() < 117.0); // (100+200+50)/3
+        assert!(
+            stats.average_latency_ms.unwrap() > 116.0 && stats.average_latency_ms.unwrap() < 117.0
+        ); // (100+200+50)/3
         assert_eq!(stats.total_tokens_used, 125);
         assert!(stats.success_rate > 0.66 && stats.success_rate < 0.67); // 2/3 = 0.666...
     }
-    
+
     #[test]
     fn test_cache_metrics() {
         let metrics = ClientMetrics::new();
-        
+
         metrics.record_cache_hit();
         metrics.record_cache_hit();
         metrics.record_cache_miss();
-        
+
         let stats = metrics.get_stats();
         assert!(stats.cache_hit_rate > 0.66 && stats.cache_hit_rate < 0.67); // 2/3 = 0.666...
     }

@@ -16,8 +16,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let client = create_client(
         "openai",
-        std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
-        "gpt-4",
+        &std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        "gpt-6-luna",
         fixed_config,
     )?;
     println!("Client configured with fixed 2s delay between retries");
@@ -33,8 +33,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let client = create_client(
         "openai",
-        std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
-        "gpt-4",
+        &std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        "gpt-6-luna",
         linear_config,
     )?;
     println!("Client configured with linear backoff (1s, 2s, 3s...)");
@@ -50,8 +50,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let client = create_client(
         "openai",
-        std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
-        "gpt-4",
+        &std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        "gpt-6-luna",
         exponential_config,
     )?;
     println!("Client configured with exponential backoff (1s, 2s, 4s, 8s...)");
@@ -62,13 +62,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let jitter_config = ClientConfig::builder()
         .timeout(Duration::from_secs(10))
         .retries(4)
-        .retry_strategy(RetryStrategy::ExponentialWithJitter(Duration::from_millis(500)))
+        .retry_strategy(RetryStrategy::ExponentialWithJitter(Duration::from_millis(
+            500,
+        )))
         .build();
 
     let client = create_client(
         "openai",
-        std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
-        "gpt-4",
+        &std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        "gpt-6-luna",
         jitter_config,
     )?;
     println!("Client configured with exponential backoff + 0-30% jitter");
@@ -83,8 +85,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let critical_client = create_client(
         "openai",
-        std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
-        "gpt-4",
+        &std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        "gpt-6-luna",
         aggressive_config,
     )?;
     println!("Client configured for critical operations: 5 retries with 500ms delays");
@@ -99,8 +101,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let rate_limited_client = create_client(
         "openai",
-        std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
-        "gpt-4",
+        &std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        "gpt-6-luna",
         conservative_config,
     )?;
     println!("Client configured for rate-limited APIs: exponential backoff starting at 5s");

@@ -1,5 +1,5 @@
 //! Prompt Optimization Engine
-//! 
+//!
 //! Advanced prompt engineering and optimization for better AI responses
 
 use serde::{Deserialize, Serialize};
@@ -69,33 +69,33 @@ impl PromptOptimizer {
             history: PerformanceHistory::new(),
         }
     }
-    
+
     /// Optimize a prompt for better AI response
     pub fn optimize(&self, prompt: &str) -> OptimizedPrompt {
         let context = self.analyze_context(prompt);
-        
+
         // Apply optimization strategies
         let mut optimized = prompt.to_string();
         let mut techniques_applied = Vec::new();
-        
+
         for strategy in &self.strategies {
             if self.should_apply_strategy(&strategy, &context) {
                 optimized = strategy.optimize(&optimized, &context);
                 techniques_applied.push(strategy.name().to_string());
             }
         }
-        
+
         // Apply template if applicable
         if let Some(template) = self.templates.find_best_template(&context) {
             optimized = template.apply(&optimized);
             techniques_applied.push(format!("Template: {}", template.name));
         }
-        
+
         // Generate variations
         let variations = self.generate_variations(&optimized, &context);
-        
+
         let confidence = self.calculate_confidence(&techniques_applied);
-        
+
         OptimizedPrompt {
             original: prompt.to_string(),
             optimized,
@@ -105,11 +105,11 @@ impl PromptOptimizer {
             confidence,
         }
     }
-    
+
     fn analyze_context(&self, prompt: &str) -> OptimizationContext {
         let task_type = self.detect_task_type(prompt);
         let expertise = self.detect_expertise_level(prompt);
-        
+
         OptimizationContext {
             task_type,
             target_model: None,
@@ -118,19 +118,21 @@ impl PromptOptimizer {
             expertise_level: expertise,
         }
     }
-    
+
     fn detect_task_type(&self, prompt: &str) -> TaskCategory {
         let lower = prompt.to_lowercase();
-        
+
         if lower.contains("analyze") || lower.contains("explain") {
             TaskCategory::Analysis
-        } else if lower.contains("create") || lower.contains("generate") || lower.contains("write") {
+        } else if lower.contains("create") || lower.contains("generate") || lower.contains("write")
+        {
             TaskCategory::Generation
         } else if lower.contains("summarize") || lower.contains("tldr") {
             TaskCategory::Summarization
         } else if lower.contains("translate") {
             TaskCategory::Translation
-        } else if lower.starts_with("what") || lower.starts_with("how") || lower.starts_with("why") {
+        } else if lower.starts_with("what") || lower.starts_with("how") || lower.starts_with("why")
+        {
             TaskCategory::QuestionAnswering
         } else if lower.contains("reason") || lower.contains("think") {
             TaskCategory::Reasoning
@@ -138,11 +140,20 @@ impl PromptOptimizer {
             TaskCategory::Technical
         }
     }
-    
+
     fn detect_expertise_level(&self, prompt: &str) -> ExpertiseLevel {
-        let technical_terms = ["algorithm", "implementation", "architecture", "optimization", "complexity"];
-        let count = technical_terms.iter().filter(|t| prompt.contains(*t)).count();
-        
+        let technical_terms = [
+            "algorithm",
+            "implementation",
+            "architecture",
+            "optimization",
+            "complexity",
+        ];
+        let count = technical_terms
+            .iter()
+            .filter(|t| prompt.contains(*t))
+            .count();
+
         match count {
             0 => ExpertiseLevel::Beginner,
             1 => ExpertiseLevel::Intermediate,
@@ -150,7 +161,7 @@ impl PromptOptimizer {
             _ => ExpertiseLevel::Expert,
         }
     }
-    
+
     fn detect_tone(&self, prompt: &str) -> Option<Tone> {
         if prompt.contains("please") || prompt.contains("could you") {
             Some(Tone::Friendly)
@@ -162,7 +173,7 @@ impl PromptOptimizer {
             None
         }
     }
-    
+
     fn estimate_desired_length(&self, prompt: &str) -> Option<usize> {
         if prompt.contains("brief") || prompt.contains("short") {
             Some(200)
@@ -174,49 +185,60 @@ impl PromptOptimizer {
             None
         }
     }
-    
-    fn should_apply_strategy(&self, _strategy: &Box<dyn OptimizationStrategy>, _context: &OptimizationContext) -> bool {
+
+    fn should_apply_strategy(
+        &self,
+        _strategy: &Box<dyn OptimizationStrategy>,
+        _context: &OptimizationContext,
+    ) -> bool {
         // Decide whether to apply a strategy based on context
         true // Simplified for now
     }
-    
-    fn generate_variations(&self, optimized: &str, _context: &OptimizationContext) -> Vec<PromptVariation> {
+
+    fn generate_variations(
+        &self,
+        optimized: &str,
+        _context: &OptimizationContext,
+    ) -> Vec<PromptVariation> {
         let mut variations = Vec::new();
-        
+
         // Variation 1: More specific
         variations.push(PromptVariation {
             prompt: format!("Specifically regarding the following: {}", optimized),
             strategy: "Specificity Enhancement".to_string(),
             expected_improvement: 15.0,
         });
-        
+
         // Variation 2: With examples
         variations.push(PromptVariation {
-            prompt: format!("{}\n\nProvide concrete examples in your response.", optimized),
+            prompt: format!(
+                "{}\n\nProvide concrete examples in your response.",
+                optimized
+            ),
             strategy: "Example Request".to_string(),
             expected_improvement: 20.0,
         });
-        
+
         // Variation 3: Structured output
         variations.push(PromptVariation {
             prompt: format!("{}\n\nStructure your response with clear sections and bullet points where appropriate.", optimized),
             strategy: "Structure Enhancement".to_string(),
             expected_improvement: 25.0,
         });
-        
+
         variations
     }
-    
+
     fn calculate_confidence(&self, techniques: &[String]) -> f64 {
         // Base confidence
         let mut confidence = 0.7;
-        
+
         // Add confidence for each technique applied
         confidence += techniques.len() as f64 * 0.05;
-        
+
         confidence.min(0.95)
     }
-    
+
     fn default_strategies() -> Vec<Box<dyn OptimizationStrategy>> {
         vec![
             Box::new(ClarityEnhancer),
@@ -258,7 +280,7 @@ impl OptimizationStrategy for ClarityEnhancer {
             prompt.to_string()
         }
     }
-    
+
     fn name(&self) -> &str {
         "Clarity Enhancement"
     }
@@ -277,7 +299,7 @@ impl OptimizationStrategy for ContextInjector {
             _ => prompt.to_string(),
         }
     }
-    
+
     fn name(&self) -> &str {
         "Context Injection"
     }
@@ -293,7 +315,7 @@ impl OptimizationStrategy for ChainOfThought {
             _ => prompt.to_string(),
         }
     }
-    
+
     fn name(&self) -> &str {
         "Chain of Thought"
     }
@@ -308,7 +330,7 @@ impl OptimizationStrategy for FewShotLearning {
             format!("{}\n\nConsider similar examples if helpful.", prompt)
         }
     }
-    
+
     fn name(&self) -> &str {
         "Few-Shot Learning"
     }
@@ -323,14 +345,14 @@ impl OptimizationStrategy for RoleSpecification {
             TaskCategory::Generation => "You are a content creator. ",
             _ => "",
         };
-        
+
         if !role.is_empty() {
             format!("{}{}", role, prompt)
         } else {
             prompt.to_string()
         }
     }
-    
+
     fn name(&self) -> &str {
         "Role Specification"
     }
@@ -376,7 +398,7 @@ impl PerformanceHistory {
             history: Vec::new(),
         }
     }
-    
+
     fn record(&mut self, prompt: String, optimized: String, score: f64) {
         self.history.push(HistoryEntry {
             prompt,

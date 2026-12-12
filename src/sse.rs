@@ -7,6 +7,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 
 /// Represents a single SSE event
+#[allow(dead_code)] // all SSE fields are parsed; not all are used yet
 #[derive(Debug, Clone)]
 pub struct SseEvent {
     pub event: Option<String>,
@@ -88,7 +89,7 @@ where
             if let Some(pos) = this.buffer.windows(2).position(|w| w == b"\n\n") {
                 let event_data = this.buffer.split_to(pos + 2);
                 let event_str = String::from_utf8_lossy(&event_data);
-                
+
                 if let Some(event) = Self::parse_event(&event_str) {
                     return Poll::Ready(Some(Ok(event)));
                 }
@@ -105,7 +106,7 @@ where
                     if !this.buffer.is_empty() {
                         let remaining = this.buffer.split();
                         let event_str = String::from_utf8_lossy(&remaining);
-                        
+
                         if let Some(event) = Self::parse_event(&event_str) {
                             return Poll::Ready(Some(Ok(event)));
                         }
@@ -119,6 +120,8 @@ where
 }
 
 /// Helper function to create an SSE stream from a response
-pub fn sse_stream(response: reqwest::Response) -> impl Stream<Item = Result<SseEvent, reqwest::Error>> {
+pub fn sse_stream(
+    response: reqwest::Response,
+) -> impl Stream<Item = Result<SseEvent, reqwest::Error>> {
     SseStream::new(response.bytes_stream())
 }

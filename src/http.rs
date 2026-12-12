@@ -1,14 +1,16 @@
 //! Optimized HTTP client configuration for AI providers
 
+use once_cell::sync::Lazy;
 use reqwest::Client;
 use std::sync::Arc;
 use std::time::Duration;
-use once_cell::sync::Lazy;
 
 /// Global shared HTTP client for all AI providers
 pub static SHARED_CLIENT: Lazy<Arc<Client>> = Lazy::new(|| {
-    Arc::new(create_optimized_client(Duration::from_secs(30))
-        .expect("Failed to create shared HTTP client"))
+    Arc::new(
+        create_optimized_client(Duration::from_secs(30))
+            .expect("Failed to create shared HTTP client"),
+    )
 });
 
 /// Create an optimized HTTP client with connection pooling and keepalive
@@ -58,7 +60,7 @@ impl HttpConfig {
             ..Default::default()
         }
     }
-    
+
     /// Create optimized config for Claude
     pub fn for_claude() -> Self {
         Self {
@@ -67,7 +69,7 @@ impl HttpConfig {
             ..Default::default()
         }
     }
-    
+
     /// Create optimized config for Gemini
     pub fn for_gemini() -> Self {
         Self {
@@ -75,7 +77,7 @@ impl HttpConfig {
             ..Default::default()
         }
     }
-    
+
     /// Build a client from this configuration
     pub fn build_client(&self) -> Result<Client, reqwest::Error> {
         let mut builder = Client::builder()
@@ -86,11 +88,11 @@ impl HttpConfig {
             .http2_adaptive_window(self.http2_adaptive_window)
             .use_rustls_tls()
             .user_agent(format!("chatdelta/{}", env!("CARGO_PKG_VERSION")));
-            
+
         if let Some(keepalive) = self.tcp_keepalive {
             builder = builder.tcp_keepalive(keepalive);
         }
-        
+
         builder.build()
     }
 }
@@ -100,48 +102,57 @@ pub fn get_provider_client(provider: &str) -> Arc<Client> {
     match provider.to_lowercase().as_str() {
         "openai" | "gpt" | "chatgpt" => {
             static OPENAI_CLIENT: Lazy<Arc<Client>> = Lazy::new(|| {
-                Arc::new(HttpConfig::for_openai().build_client()
-                    .expect("Failed to create OpenAI HTTP client"))
+                Arc::new(
+                    HttpConfig::for_openai()
+                        .build_client()
+                        .expect("Failed to create OpenAI HTTP client"),
+                )
             });
             OPENAI_CLIENT.clone()
         }
         "claude" | "anthropic" => {
             static CLAUDE_CLIENT: Lazy<Arc<Client>> = Lazy::new(|| {
-                Arc::new(HttpConfig::for_claude().build_client()
-                    .expect("Failed to create Claude HTTP client"))
+                Arc::new(
+                    HttpConfig::for_claude()
+                        .build_client()
+                        .expect("Failed to create Claude HTTP client"),
+                )
             });
             CLAUDE_CLIENT.clone()
         }
         "gemini" | "google" => {
             static GEMINI_CLIENT: Lazy<Arc<Client>> = Lazy::new(|| {
-                Arc::new(HttpConfig::for_gemini().build_client()
-                    .expect("Failed to create Gemini HTTP client"))
+                Arc::new(
+                    HttpConfig::for_gemini()
+                        .build_client()
+                        .expect("Failed to create Gemini HTTP client"),
+                )
             });
             GEMINI_CLIENT.clone()
         }
-        _ => SHARED_CLIENT.clone()
+        _ => SHARED_CLIENT.clone(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_http_config_defaults() {
         let config = HttpConfig::default();
         assert_eq!(config.connect_timeout, Duration::from_secs(10));
         assert_eq!(config.request_timeout, Duration::from_secs(30));
     }
-    
+
     #[test]
     fn test_provider_specific_configs() {
         let openai = HttpConfig::for_openai();
         assert_eq!(openai.pool_max_idle_per_host, 20);
-        
+
         let claude = HttpConfig::for_claude();
         assert_eq!(claude.request_timeout, Duration::from_secs(45));
-        
+
         let gemini = HttpConfig::for_gemini();
         assert_eq!(gemini.request_timeout, Duration::from_secs(25));
     }
