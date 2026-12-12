@@ -45,9 +45,9 @@ impl AiClient for MockStreamingClient {
     > {
         let chunks = self.chunks.clone();
         let total_chunks = chunks.len();
-        
-        let stream = futures::stream::iter(chunks.into_iter().enumerate()).map(
-            move |(idx, content)| {
+
+        let stream =
+            futures::stream::iter(chunks.into_iter().enumerate()).map(move |(idx, content)| {
                 Ok(StreamChunk {
                     content,
                     finished: idx == total_chunks - 1,
@@ -66,8 +66,7 @@ impl AiClient for MockStreamingClient {
                         None
                     },
                 })
-            },
-        );
+            });
 
         Ok(Box::pin(stream))
     }
@@ -83,7 +82,7 @@ async fn test_streaming_basic() {
     ]);
 
     assert!(client.supports_streaming());
-    
+
     let mut stream = client
         .stream_prompt("test")
         .await
@@ -96,7 +95,7 @@ async fn test_streaming_basic() {
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.expect("Failed to get chunk");
         collected.push(chunk.content.clone());
-        
+
         if chunk.finished {
             finished_count += 1;
             if chunk.metadata.is_some() {
@@ -119,11 +118,15 @@ async fn test_streaming_with_metadata() {
         .await
         .expect("Failed to create stream");
 
-    let chunk = stream.next().await.expect("No chunk").expect("Failed to get chunk");
-    
+    let chunk = stream
+        .next()
+        .await
+        .expect("No chunk")
+        .expect("Failed to get chunk");
+
     assert!(chunk.finished);
     assert!(chunk.metadata.is_some());
-    
+
     let metadata = chunk.metadata.unwrap();
     assert_eq!(metadata.model_used, Some("mock-stream-1".to_string()));
     assert_eq!(metadata.prompt_tokens, Some(10));
@@ -156,7 +159,7 @@ async fn test_chat_session_streaming() {
     ]);
 
     let mut session = chatdelta::ChatSession::new(Box::new(client));
-    
+
     let collected = {
         let mut stream = session
             .stream("Can you help?")
@@ -172,7 +175,7 @@ async fn test_chat_session_streaming() {
     };
 
     assert_eq!(collected.join(""), "Sure, I can help!");
-    
+
     // Verify the user message was added to history
     // Note: Streaming doesn't automatically add the assistant response to history
     let history = session.history();
@@ -188,7 +191,7 @@ fn test_stream_chunk_construction() {
         finished: false,
         metadata: None,
     };
-    
+
     assert_eq!(chunk.content, "test");
     assert!(!chunk.finished);
     assert!(chunk.metadata.is_none());

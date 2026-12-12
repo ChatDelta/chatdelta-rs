@@ -1,5 +1,5 @@
 //! AI Model Orchestration and Consensus System
-//! 
+//!
 //! This module implements advanced multi-model orchestration with:
 //! - Intelligent response fusion
 //! - Confidence scoring
@@ -130,61 +130,50 @@ impl AiOrchestrator {
             cache: ResponseCache::new(1000),
         }
     }
-    
+
     /// Set orchestration strategy
     pub fn with_strategy(mut self, strategy: OrchestrationStrategy) -> Self {
         self.strategy = strategy;
         self
     }
-    
+
     /// Execute orchestrated query across models
     pub async fn query(&self, prompt: &str) -> Result<FusedResponse, ClientError> {
         let start = std::time::Instant::now();
-        
+
         // Check cache first
         if let Some(cached) = self.cache.get(prompt).await {
             return Ok(cached);
         }
-        
+
         // Analyze prompt to determine best strategy
         let task_type = self.analyze_prompt(prompt);
         let selected_strategy = self.select_strategy(&task_type);
-        
+
         // Execute based on strategy
         let response = match selected_strategy {
-            OrchestrationStrategy::Parallel => {
-                self.execute_parallel(prompt).await?
-            }
-            OrchestrationStrategy::Sequential => {
-                self.execute_sequential(prompt).await?
-            }
+            OrchestrationStrategy::Parallel => self.execute_parallel(prompt).await?,
+            OrchestrationStrategy::Sequential => self.execute_sequential(prompt).await?,
             OrchestrationStrategy::Specialized => {
                 self.execute_specialized(prompt, &task_type).await?
             }
-            OrchestrationStrategy::Consensus => {
-                self.execute_consensus(prompt).await?
-            }
-            OrchestrationStrategy::WeightedFusion => {
-                self.execute_weighted_fusion(prompt).await?
-            }
-            OrchestrationStrategy::Tournament => {
-                self.execute_tournament(prompt).await?
-            }
-            OrchestrationStrategy::Adaptive => {
-                self.execute_adaptive(prompt, &task_type).await?
-            }
+            OrchestrationStrategy::Consensus => self.execute_consensus(prompt).await?,
+            OrchestrationStrategy::WeightedFusion => self.execute_weighted_fusion(prompt).await?,
+            OrchestrationStrategy::Tournament => self.execute_tournament(prompt).await?,
+            OrchestrationStrategy::Adaptive => self.execute_adaptive(prompt, &task_type).await?,
         };
-        
+
         // Record metrics
         let latency = start.elapsed().as_millis() as u64;
-        self.metrics.record_request(true, latency, Some(response.metrics.tokens_saved));
-        
+        self.metrics
+            .record_request(true, latency, Some(response.metrics.tokens_saved));
+
         // Cache the response
         self.cache.set(prompt, response.clone()).await;
-        
+
         Ok(response)
     }
-    
+
     /// Execute parallel strategy
     async fn execute_parallel(&self, prompt: &str) -> Result<FusedResponse, ClientError> {
         let futures = self.clients.iter().map(|client| {
@@ -197,22 +186,22 @@ impl AiOrchestrator {
                 (client.name().to_string(), result, latency)
             }
         });
-        
+
         let results = join_all(futures).await;
         self.fuse_responses(results)
     }
-    
+
     /// Execute weighted fusion strategy with confidence scoring
     async fn execute_weighted_fusion(&self, prompt: &str) -> Result<FusedResponse, ClientError> {
         let results = self.gather_responses(prompt).await;
-        
+
         // Calculate confidence scores for each response
         let mut contributions = Vec::new();
         for (model, response, latency) in &results {
             if let Ok(content) = response {
                 let confidence = self.calculate_confidence(content, prompt);
                 let weight = self.calculate_weight(model, confidence, *latency);
-                
+
                 contributions.push(ModelContribution {
                     model: model.to_string(),
                     response: content.clone(),
@@ -222,19 +211,24 @@ impl AiOrchestrator {
                 });
             }
         }
-        
+
         // Fuse responses with weighted averaging
         let fused_content = self.weighted_merge(&contributions);
         let consensus = self.analyze_consensus(&contributions);
         let total_confidence = self.calculate_total_confidence(&contributions);
-        
+
         Ok(FusedResponse {
             content: fused_content,
             confidence: total_confidence,
             contributions,
             consensus,
             metrics: OrchestrationMetrics {
-                total_latency_ms: results.iter().map(|(_, _, l)| l).max().copied().unwrap_or(0),
+                total_latency_ms: results
+                    .iter()
+                    .map(|(_, _, l)| l)
+                    .max()
+                    .copied()
+                    .unwrap_or(0),
                 models_used: results.len(),
                 cache_hit: false,
                 tokens_saved: 0,
@@ -242,11 +236,11 @@ impl AiOrchestrator {
             },
         })
     }
-    
+
     /// Tournament-style selection of best response
     async fn execute_tournament(&self, prompt: &str) -> Result<FusedResponse, ClientError> {
         let results = self.gather_responses(prompt).await;
-        
+
         // Score each response
         let mut scored_responses = Vec::new();
         for (model, response, latency) in &results {
@@ -255,23 +249,26 @@ impl AiOrchestrator {
                 scored_responses.push((model.clone(), content.clone(), score, *latency));
             }
         }
-        
+
         // Sort by score and select winner
         scored_responses.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap());
-        
-        if let Some((winner_model, winner_content, winner_score, _winner_latency)) = scored_responses.first() {
+
+        if let Some((winner_model, winner_content, winner_score, _winner_latency)) =
+            scored_responses.first()
+        {
             Ok(FusedResponse {
                 content: winner_content.clone(),
                 confidence: winner_score / 100.0,
-                contributions: scored_responses.iter().map(|(model, content, score, latency)| {
-                    ModelContribution {
+                contributions: scored_responses
+                    .iter()
+                    .map(|(model, content, score, latency)| ModelContribution {
                         model: model.clone(),
                         response: content.clone(),
                         confidence: score / 100.0,
                         weight: if model == winner_model { 1.0 } else { 0.0 },
                         latency_ms: *latency,
-                    }
-                }).collect(),
+                    })
+                    .collect(),
                 consensus: ConsensusAnalysis {
                     agreement_score: 0.0,
                     key_points: vec![format!("Winner: {}", winner_model)],
@@ -279,7 +276,12 @@ impl AiOrchestrator {
                     fact_verification: vec![],
                 },
                 metrics: OrchestrationMetrics {
-                    total_latency_ms: results.iter().map(|(_, _, l)| l).max().copied().unwrap_or(0),
+                    total_latency_ms: results
+                        .iter()
+                        .map(|(_, _, l)| l)
+                        .max()
+                        .copied()
+                        .unwrap_or(0),
                     models_used: results.len(),
                     cache_hit: false,
                     tokens_saved: 0,
@@ -287,19 +289,28 @@ impl AiOrchestrator {
                 },
             })
         } else {
-            Err(ClientError::config("No valid responses in tournament", None))
+            Err(ClientError::config(
+                "No valid responses in tournament",
+                None,
+            ))
         }
     }
-    
+
     // Helper methods
-    
+
     fn analyze_prompt(&self, prompt: &str) -> TaskType {
         // Analyze prompt to determine task type
         let prompt_lower = prompt.to_lowercase();
-        
-        if prompt_lower.contains("code") || prompt_lower.contains("function") || prompt_lower.contains("implement") {
+
+        if prompt_lower.contains("code")
+            || prompt_lower.contains("function")
+            || prompt_lower.contains("implement")
+        {
             TaskType::Code
-        } else if prompt_lower.contains("creative") || prompt_lower.contains("story") || prompt_lower.contains("poem") {
+        } else if prompt_lower.contains("creative")
+            || prompt_lower.contains("story")
+            || prompt_lower.contains("poem")
+        {
             TaskType::Creative
         } else if prompt_lower.contains("analyze") || prompt_lower.contains("explain") {
             TaskType::Analysis
@@ -309,43 +320,43 @@ impl AiOrchestrator {
             TaskType::General
         }
     }
-    
+
     fn calculate_confidence(&self, response: &str, prompt: &str) -> f64 {
         // Sophisticated confidence calculation
         let mut confidence: f64 = 0.5;
-        
+
         // Check response length appropriateness
         let expected_length = prompt.len() * 10;
         let actual_length = response.len();
         if actual_length > expected_length / 2 && actual_length < expected_length * 3 {
             confidence += 0.1;
         }
-        
+
         // Check for complete sentences
         if response.ends_with('.') || response.ends_with('!') || response.ends_with('?') {
             confidence += 0.1;
         }
-        
+
         // Check for code blocks if code-related
         if prompt.contains("code") && response.contains("```") {
             confidence += 0.2;
         }
-        
+
         // Check for structured response
         if response.contains('\n') && response.contains(':') {
             confidence += 0.1;
         }
-        
+
         confidence.min(1.0)
     }
-    
+
     fn calculate_weight(&self, model: &str, confidence: f64, latency: u64) -> f64 {
         // Calculate weight based on model performance and response quality
         let base_weight = confidence;
-        
+
         // Adjust for latency (faster is better)
         let latency_factor = 1.0 / (1.0 + (latency as f64 / 1000.0));
-        
+
         // Adjust for model capabilities
         let capability_factor = match model {
             "gpt-6-luna" => 1.2,
@@ -353,11 +364,14 @@ impl AiOrchestrator {
             "gemini-1.5-pro" => 1.1,
             _ => 1.0,
         };
-        
+
         (base_weight * latency_factor * capability_factor).min(1.0)
     }
-    
-    async fn gather_responses(&self, prompt: &str) -> Vec<(String, Result<String, ClientError>, u64)> {
+
+    async fn gather_responses(
+        &self,
+        prompt: &str,
+    ) -> Vec<(String, Result<String, ClientError>, u64)> {
         let futures = self.clients.iter().map(|client| {
             let client = client.clone();
             let prompt = prompt.to_string();
@@ -368,10 +382,10 @@ impl AiOrchestrator {
                 (client.name().to_string(), result, latency)
             }
         });
-        
+
         join_all(futures).await
     }
-    
+
     fn weighted_merge(&self, contributions: &[ModelContribution]) -> String {
         // For now, return the highest weighted response
         // In a real implementation, this would intelligently merge content
@@ -381,11 +395,12 @@ impl AiOrchestrator {
             .map(|c| c.response.clone())
             .unwrap_or_default()
     }
-    
+
     fn analyze_consensus(&self, contributions: &[ModelContribution]) -> ConsensusAnalysis {
         // Analyze agreement between models
-        let avg_confidence: f64 = contributions.iter().map(|c| c.confidence).sum::<f64>() / contributions.len() as f64;
-        
+        let avg_confidence: f64 =
+            contributions.iter().map(|c| c.confidence).sum::<f64>() / contributions.len() as f64;
+
         ConsensusAnalysis {
             agreement_score: avg_confidence,
             key_points: vec!["Models processed query successfully".to_string()],
@@ -393,52 +408,53 @@ impl AiOrchestrator {
             fact_verification: vec![],
         }
     }
-    
+
     fn calculate_total_confidence(&self, contributions: &[ModelContribution]) -> f64 {
         let weighted_sum: f64 = contributions.iter().map(|c| c.confidence * c.weight).sum();
         let weight_sum: f64 = contributions.iter().map(|c| c.weight).sum();
-        
+
         if weight_sum > 0.0 {
             weighted_sum / weight_sum
         } else {
             0.0
         }
     }
-    
+
     fn score_response(&self, response: &str, prompt: &str) -> f64 {
         // Score response quality (0-100)
         let mut score = 50.0;
-        
+
         // Length appropriateness
         if response.len() > 50 {
             score += 10.0;
         }
-        
+
         // Relevance (simplified)
         let prompt_words: Vec<&str> = prompt.split_whitespace().collect();
         let response_words: Vec<&str> = response.split_whitespace().collect();
-        let matching_words = prompt_words.iter()
+        let matching_words = prompt_words
+            .iter()
             .filter(|w| response_words.contains(w))
             .count();
         score += (matching_words as f64 / prompt_words.len() as f64) * 20.0;
-        
+
         // Structure
         if response.contains('\n') {
             score += 10.0;
         }
-        
+
         // Completeness
         if response.ends_with('.') || response.ends_with('!') || response.ends_with('?') {
             score += 10.0;
         }
-        
+
         score.min(100.0)
     }
-    
+
     fn estimate_cost(&self, results: &[(String, Result<String, ClientError>, u64)]) -> f32 {
         // Estimate cost based on tokens and model pricing
         let mut total_cost = 0.0;
-        
+
         for (model, result, _) in results {
             if let Ok(response) = result {
                 let tokens = (response.len() / 4) as f32; // Rough estimate
@@ -451,71 +467,92 @@ impl AiOrchestrator {
                 total_cost += (tokens / 1000.0) * rate;
             }
         }
-        
+
         total_cost
     }
-    
+
     fn detect_capabilities() -> HashMap<String, ModelCapabilities> {
         let mut caps = HashMap::new();
-        
-        caps.insert("gpt-6-luna".to_string(), ModelCapabilities {
-            name: "GPT-4".to_string(),
-            strengths: vec![Strength::Reasoning, Strength::CodeGeneration, Strength::Analysis],
-            avg_latency_ms: 2000,
-            cost_per_1k_tokens: 0.03,
-            max_context_length: 128000,
-            supports_streaming: true,
-            supports_vision: true,
-            supports_function_calling: true,
-        });
-        
-        caps.insert("claude-3-opus".to_string(), ModelCapabilities {
-            name: "Claude 3 Opus".to_string(),
-            strengths: vec![Strength::Creativity, Strength::Language, Strength::Analysis],
-            avg_latency_ms: 2500,
-            cost_per_1k_tokens: 0.025,
-            max_context_length: 200000,
-            supports_streaming: true,
-            supports_vision: true,
-            supports_function_calling: false,
-        });
-        
-        caps.insert("gemini-1.5-pro".to_string(), ModelCapabilities {
-            name: "Gemini 1.5 Pro".to_string(),
-            strengths: vec![Strength::Speed, Strength::Mathematics, Strength::Vision],
-            avg_latency_ms: 1500,
-            cost_per_1k_tokens: 0.02,
-            max_context_length: 1000000,
-            supports_streaming: false,
-            supports_vision: true,
-            supports_function_calling: true,
-        });
-        
+
+        caps.insert(
+            "gpt-6-luna".to_string(),
+            ModelCapabilities {
+                name: "GPT-4".to_string(),
+                strengths: vec![
+                    Strength::Reasoning,
+                    Strength::CodeGeneration,
+                    Strength::Analysis,
+                ],
+                avg_latency_ms: 2000,
+                cost_per_1k_tokens: 0.03,
+                max_context_length: 128000,
+                supports_streaming: true,
+                supports_vision: true,
+                supports_function_calling: true,
+            },
+        );
+
+        caps.insert(
+            "claude-3-opus".to_string(),
+            ModelCapabilities {
+                name: "Claude 3 Opus".to_string(),
+                strengths: vec![Strength::Creativity, Strength::Language, Strength::Analysis],
+                avg_latency_ms: 2500,
+                cost_per_1k_tokens: 0.025,
+                max_context_length: 200000,
+                supports_streaming: true,
+                supports_vision: true,
+                supports_function_calling: false,
+            },
+        );
+
+        caps.insert(
+            "gemini-1.5-pro".to_string(),
+            ModelCapabilities {
+                name: "Gemini 1.5 Pro".to_string(),
+                strengths: vec![Strength::Speed, Strength::Mathematics, Strength::Vision],
+                avg_latency_ms: 1500,
+                cost_per_1k_tokens: 0.02,
+                max_context_length: 1000000,
+                supports_streaming: false,
+                supports_vision: true,
+                supports_function_calling: true,
+            },
+        );
+
         caps
     }
-    
+
     // Stub implementations for other strategies
     async fn execute_sequential(&self, prompt: &str) -> Result<FusedResponse, ClientError> {
         self.execute_parallel(prompt).await
     }
-    
-    async fn execute_specialized(&self, prompt: &str, _task_type: &TaskType) -> Result<FusedResponse, ClientError> {
+
+    async fn execute_specialized(
+        &self,
+        prompt: &str,
+        _task_type: &TaskType,
+    ) -> Result<FusedResponse, ClientError> {
         // TODO: Route to specialized models based on task type
         self.execute_parallel(prompt).await
     }
-    
+
     async fn execute_consensus(&self, prompt: &str) -> Result<FusedResponse, ClientError> {
         self.execute_weighted_fusion(prompt).await
     }
-    
-    async fn execute_adaptive(&self, prompt: &str, task_type: &TaskType) -> Result<FusedResponse, ClientError> {
+
+    async fn execute_adaptive(
+        &self,
+        prompt: &str,
+        task_type: &TaskType,
+    ) -> Result<FusedResponse, ClientError> {
         match task_type {
             TaskType::Code => self.execute_specialized(prompt, task_type).await,
             TaskType::Creative => self.execute_tournament(prompt).await,
             _ => self.execute_weighted_fusion(prompt).await,
         }
     }
-    
+
     fn select_strategy(&self, task_type: &TaskType) -> OrchestrationStrategy {
         match task_type {
             TaskType::Code => OrchestrationStrategy::Specialized,
@@ -525,10 +562,13 @@ impl AiOrchestrator {
             TaskType::General => OrchestrationStrategy::Adaptive,
         }
     }
-    
-    fn fuse_responses(&self, results: Vec<(String, Result<String, ClientError>, u64)>) -> Result<FusedResponse, ClientError> {
+
+    fn fuse_responses(
+        &self,
+        results: Vec<(String, Result<String, ClientError>, u64)>,
+    ) -> Result<FusedResponse, ClientError> {
         let mut contributions = Vec::new();
-        
+
         for (model, result, latency) in results {
             if let Ok(response) = result {
                 contributions.push(ModelContribution {
@@ -540,13 +580,13 @@ impl AiOrchestrator {
                 });
             }
         }
-        
+
         if contributions.is_empty() {
             return Err(ClientError::config("No successful responses", None));
         }
-        
+
         let content = contributions[0].response.clone();
-        
+
         Ok(FusedResponse {
             content,
             confidence: 0.85,
@@ -591,11 +631,11 @@ impl ResponseCache {
                 .build(),
         }
     }
-    
+
     async fn get(&self, key: &str) -> Option<FusedResponse> {
         self.cache.get(key).await
     }
-    
+
     async fn set(&self, key: &str, value: FusedResponse) {
         self.cache.insert(key.to_string(), value).await;
     }

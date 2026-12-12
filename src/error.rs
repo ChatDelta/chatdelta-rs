@@ -188,11 +188,15 @@ impl From<reqwest::Error> for ClientError {
                 error_type: NetworkErrorType::Timeout,
             })
         } else if err.is_connect() {
-            let host = err.url()
+            let host = err
+                .url()
                 .and_then(|u| u.host_str())
                 .unwrap_or("unknown host");
             ClientError::Network(NetworkError {
-                message: format!("Failed to connect to {}. Check internet connectivity and DNS resolution.", host),
+                message: format!(
+                    "Failed to connect to {}. Check internet connectivity and DNS resolution.",
+                    host
+                ),
                 error_type: NetworkErrorType::ConnectionFailed,
             })
         } else if err.status().is_some() {

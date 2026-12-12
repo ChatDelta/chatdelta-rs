@@ -1,8 +1,7 @@
 //! Google Gemini client implementation
 
 use crate::{
-    execute_with_retry, AiClient, ApiErrorType, ClientConfig, ClientError, Conversation,
-    Message,
+    execute_with_retry, AiClient, ApiErrorType, ClientConfig, ClientError, Conversation, Message,
 };
 use async_trait::async_trait;
 use reqwest::Client;

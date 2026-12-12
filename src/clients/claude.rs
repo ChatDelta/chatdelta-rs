@@ -2,8 +2,8 @@
 
 use crate::{
     execute_with_retry, sse::sse_stream, AiClient, AiResponse, ApiError, ApiErrorType,
-    ClientConfig, ClientError, Conversation, Message, ResponseMetadata, StreamChunk,
-    StreamError, StreamErrorType,
+    ClientConfig, ClientError, Conversation, Message, ResponseMetadata, StreamChunk, StreamError,
+    StreamErrorType,
 };
 use async_trait::async_trait;
 use futures::stream::{BoxStream, StreamExt};
@@ -231,7 +231,10 @@ impl AiClient for Claude {
 
             if !response.status().is_success() {
                 let status = response.status();
-                let error_text = response.text().await.unwrap_or_else(|_| "Unknown error".to_string());
+                let error_text = response
+                    .text()
+                    .await
+                    .unwrap_or_else(|_| "Unknown error".to_string());
                 return Err(ClientError::Api(ApiError {
                     message: format!("Claude API error ({}): {}", status, error_text),
                     status_code: Some(status.as_u16()),
@@ -245,7 +248,7 @@ impl AiClient for Claude {
                 .first()
                 .map(|c| c.text.clone())
                 .unwrap_or_else(|| "No response from Claude".to_string());
-            
+
             Ok((content, resp))
         })
         .await?;
@@ -256,11 +259,10 @@ impl AiClient for Claude {
             model_used: resp.model,
             prompt_tokens: resp.usage.as_ref().and_then(|u| u.input_tokens),
             completion_tokens: resp.usage.as_ref().and_then(|u| u.output_tokens),
-            total_tokens: resp.usage.as_ref().and_then(|u| {
-                u.input_tokens
-                    .zip(u.output_tokens)
-                    .map(|(i, o)| i + o)
-            }),
+            total_tokens: resp
+                .usage
+                .as_ref()
+                .and_then(|u| u.input_tokens.zip(u.output_tokens).map(|(i, o)| i + o)),
             finish_reason: None,
             safety_ratings: None,
             request_id: resp.id,
@@ -269,14 +271,14 @@ impl AiClient for Claude {
 
         Ok(AiResponse::with_metadata(content, metadata))
     }
-    
+
     async fn send_prompt_streaming(
         &self,
         prompt: &str,
         tx: tokio::sync::mpsc::UnboundedSender<StreamChunk>,
     ) -> Result<(), ClientError> {
         let mut stream = self.stream_prompt(prompt).await?;
-        
+
         while let Some(result) = stream.next().await {
             match result {
                 Ok(chunk) => {
@@ -290,7 +292,7 @@ impl AiClient for Claude {
                 Err(e) => return Err(e),
             }
         }
-        
+
         Ok(())
     }
 
@@ -328,27 +330,22 @@ impl AiClient for Claude {
             system: Option<String>,
         }
 
+        // Mirrors the API stream format; not every field is read.
+        #[allow(dead_code)]
         #[derive(Deserialize, Debug)]
         #[serde(tag = "type")]
         enum StreamEvent {
             #[serde(rename = "message_start")]
-            MessageStart {
-                message: MessageInfo,
-            },
+            MessageStart { message: MessageInfo },
             #[serde(rename = "content_block_start")]
             ContentBlockStart {
                 index: usize,
                 content_block: ContentBlock,
             },
             #[serde(rename = "content_block_delta")]
-            ContentBlockDelta {
-                index: usize,
-                delta: Delta,
-            },
+            ContentBlockDelta { index: usize, delta: Delta },
             #[serde(rename = "content_block_stop")]
-            ContentBlockStop {
-                index: usize,
-            },
+            ContentBlockStop { index: usize },
             #[serde(rename = "message_delta")]
             MessageDelta {
                 delta: MessageDeltaInfo,
@@ -360,6 +357,8 @@ impl AiClient for Claude {
             Ping,
         }
 
+        // Mirrors the API stream format; not every field is read.
+        #[allow(dead_code)]
         #[derive(Deserialize, Debug)]
         struct MessageInfo {
             id: Option<String>,
@@ -367,6 +366,8 @@ impl AiClient for Claude {
             usage: Option<Usage>,
         }
 
+        // Mirrors the API stream format; not every field is read.
+        #[allow(dead_code)]
         #[derive(Deserialize, Debug)]
         struct ContentBlock {
             #[serde(rename = "type")]
@@ -374,6 +375,8 @@ impl AiClient for Claude {
             text: Option<String>,
         }
 
+        // Mirrors the API stream format; not every field is read.
+        #[allow(dead_code)]
         #[derive(Deserialize, Debug)]
         struct Delta {
             #[serde(rename = "type")]
@@ -431,7 +434,10 @@ impl AiClient for Claude {
 
         if !response.status().is_success() {
             let status = response.status();
-            let error_text = response.text().await.unwrap_or_else(|_| "Unknown error".to_string());
+            let error_text = response
+                .text()
+                .await
+                .unwrap_or_else(|_| "Unknown error".to_string());
             return Err(ClientError::Api(ApiError {
                 message: format!("Claude API error ({}): {}", status, error_text),
                 status_code: Some(status.as_u16()),
@@ -444,83 +450,97 @@ impl AiClient for Claude {
         let start_time = Arc::new(std::sync::Mutex::new(Instant::now()));
         let message_info = Arc::new(std::sync::Mutex::new(None));
         let usage_info = Arc::new(std::sync::Mutex::new(None));
-        
-        let stream = sse_stream
-            .filter_map(move |event| {
-                let start_time = Arc::clone(&start_time);
-                let message_info = Arc::clone(&message_info);
-                let usage_info = Arc::clone(&usage_info);
-                
-                async move {
-                    match event {
-                        Ok(sse_event) => {
-                            // Parse the JSON data
-                            match serde_json::from_str::<StreamEvent>(&sse_event.data) {
-                                Ok(stream_event) => {
-                                    match stream_event {
-                                        StreamEvent::MessageStart { message } => {
-                                            *message_info.lock().unwrap() = Some(message);
+
+        let stream = sse_stream.filter_map(move |event| {
+            let start_time = Arc::clone(&start_time);
+            let message_info = Arc::clone(&message_info);
+            let usage_info = Arc::clone(&usage_info);
+
+            async move {
+                match event {
+                    Ok(sse_event) => {
+                        // Parse the JSON data
+                        match serde_json::from_str::<StreamEvent>(&sse_event.data) {
+                            Ok(stream_event) => {
+                                match stream_event {
+                                    StreamEvent::MessageStart { message } => {
+                                        *message_info.lock().unwrap() = Some(message);
+                                        None
+                                    }
+                                    StreamEvent::ContentBlockDelta { delta, .. } => {
+                                        delta.text.map(|text| {
+                                            Ok(StreamChunk {
+                                                content: text,
+                                                finished: false,
+                                                metadata: None,
+                                            })
+                                        })
+                                    }
+                                    StreamEvent::MessageDelta { delta, usage } => {
+                                        if let Some(u) = usage {
+                                            *usage_info.lock().unwrap() = Some(u);
+                                        }
+
+                                        // If this has a stop reason, create final chunk with metadata
+                                        if delta.stop_reason.is_some() {
+                                            let latency_ms =
+                                                start_time.lock().unwrap().elapsed().as_millis()
+                                                    as u64;
+                                            let msg_info = message_info.lock().unwrap();
+                                            let usage = usage_info.lock().unwrap();
+
+                                            let metadata = ResponseMetadata {
+                                                model_used: msg_info
+                                                    .as_ref()
+                                                    .and_then(|m| m.model.clone()),
+                                                prompt_tokens: usage
+                                                    .as_ref()
+                                                    .and_then(|u| u.input_tokens),
+                                                completion_tokens: usage
+                                                    .as_ref()
+                                                    .and_then(|u| u.output_tokens),
+                                                total_tokens: usage.as_ref().and_then(|u| {
+                                                    u.input_tokens
+                                                        .zip(u.output_tokens)
+                                                        .map(|(i, o)| i + o)
+                                                }),
+                                                finish_reason: delta.stop_reason,
+                                                safety_ratings: None,
+                                                request_id: msg_info
+                                                    .as_ref()
+                                                    .and_then(|m| m.id.clone()),
+                                                latency_ms: Some(latency_ms),
+                                            };
+
+                                            Some(Ok(StreamChunk {
+                                                content: String::new(),
+                                                finished: true,
+                                                metadata: Some(metadata),
+                                            }))
+                                        } else {
                                             None
                                         }
-                                        StreamEvent::ContentBlockDelta { delta, .. } => {
-                                            delta.text.map(|text| Ok(StreamChunk {
-                                                    content: text,
-                                                    finished: false,
-                                                    metadata: None,
-                                                }))
-                                        }
-                                        StreamEvent::MessageDelta { delta, usage } => {
-                                            if let Some(u) = usage {
-                                                *usage_info.lock().unwrap() = Some(u);
-                                            }
-                                            
-                                            // If this has a stop reason, create final chunk with metadata
-                                            if delta.stop_reason.is_some() {
-                                                let latency_ms = start_time.lock().unwrap().elapsed().as_millis() as u64;
-                                                let msg_info = message_info.lock().unwrap();
-                                                let usage = usage_info.lock().unwrap();
-                                                
-                                                let metadata = ResponseMetadata {
-                                                    model_used: msg_info.as_ref().and_then(|m| m.model.clone()),
-                                                    prompt_tokens: usage.as_ref().and_then(|u| u.input_tokens),
-                                                    completion_tokens: usage.as_ref().and_then(|u| u.output_tokens),
-                                                    total_tokens: usage.as_ref().and_then(|u| {
-                                                        u.input_tokens
-                                                            .zip(u.output_tokens)
-                                                            .map(|(i, o)| i + o)
-                                                    }),
-                                                    finish_reason: delta.stop_reason,
-                                                    safety_ratings: None,
-                                                    request_id: msg_info.as_ref().and_then(|m| m.id.clone()),
-                                                    latency_ms: Some(latency_ms),
-                                                };
-                                                
-                                                Some(Ok(StreamChunk {
-                                                    content: String::new(),
-                                                    finished: true,
-                                                    metadata: Some(metadata),
-                                                }))
-                                            } else {
-                                                None
-                                            }
-                                        }
-                                        _ => None,
                                     }
-                                }
-                                Err(e) => {
-                                    // Log parsing error but continue stream
-                                    eprintln!("Failed to parse Claude SSE data: {}, data: {}", e, sse_event.data);
-                                    None
+                                    _ => None,
                                 }
                             }
+                            Err(e) => {
+                                // Log parsing error but continue stream
+                                eprintln!(
+                                    "Failed to parse Claude SSE data: {}, data: {}",
+                                    e, sse_event.data
+                                );
+                                None
+                            }
                         }
-                        Err(e) => Some(Err(ClientError::Stream(StreamError {
-                            message: format!("SSE stream error: {}", e),
-                            error_type: StreamErrorType::Other,
-                        }))),
                     }
+                    Err(e) => Some(Err(ClientError::Stream(StreamError {
+                        message: format!("SSE stream error: {}", e),
+                        error_type: StreamErrorType::Other,
+                    }))),
                 }
-            });
+            }
+        });
 
         Ok(Box::pin(stream))
     }

@@ -47,3 +47,6 @@ opentelemetry_sdk = { version = "0.21", optional = true }
 # Logging and tracing
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+[[example]]
+name = "orchestration_demo"
+required-features = ["experimental"]

@@ -1,16 +1,16 @@
 //! OpenAI ChatGPT client implementation
 
 use crate::{
-    execute_with_retry, sse::sse_stream, AiClient, AiResponse, ApiError, ApiErrorType, ClientConfig,
-    ClientError, Conversation, Message, ParseError, ParseErrorType, ResponseMetadata,
+    execute_with_retry, sse::sse_stream, AiClient, AiResponse, ApiError, ApiErrorType,
+    ClientConfig, ClientError, Conversation, Message, ParseError, ParseErrorType, ResponseMetadata,
     StreamChunk,
 };
 use async_trait::async_trait;
 use futures::stream::{BoxStream, StreamExt};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use std::time::Instant;
 use std::sync::Arc;
+use std::time::Instant;
 
 /// Client for OpenAI's ChatGPT models
 pub struct ChatGpt {
@@ -58,7 +58,7 @@ impl AiClient for ChatGpt {
     fn model(&self) -> &str {
         &self.model
     }
-    
+
     async fn send_prompt_with_metadata(&self, prompt: &str) -> Result<AiResponse, ClientError> {
         let conversation = Conversation {
             messages: vec![Message::user(prompt)],
@@ -127,7 +127,7 @@ impl AiClient for ChatGpt {
         }
 
         let mut messages = Vec::new();
-        
+
         // Add system message if configured
         if let Some(system_msg) = &self.config.system_message {
             messages.push(ApiMessage {
@@ -135,7 +135,7 @@ impl AiClient for ChatGpt {
                 content: system_msg,
             });
         }
-        
+
         // Add conversation messages
         for msg in &conversation.messages {
             messages.push(ApiMessage {
@@ -162,7 +162,7 @@ impl AiClient for ChatGpt {
             } else {
                 "https://api.openai.com/v1/chat/completions".to_string()
             };
-            
+
             let response = self
                 .http
                 .post(&url)
@@ -238,14 +238,14 @@ impl AiClient for ChatGpt {
         let response = self.send_conversation_with_metadata(conversation).await?;
         Ok(response.content)
     }
-    
+
     async fn send_prompt_streaming(
         &self,
         prompt: &str,
         tx: tokio::sync::mpsc::UnboundedSender<StreamChunk>,
     ) -> Result<(), ClientError> {
         let mut stream = self.stream_prompt(prompt).await?;
-        
+
         while let Some(result) = stream.next().await {
             match result {
                 Ok(chunk) => {
@@ -259,7 +259,7 @@ impl AiClient for ChatGpt {
                 Err(e) => return Err(e),
             }
         }
-        
+
         Ok(())
     }
 
@@ -332,7 +332,7 @@ impl AiClient for ChatGpt {
         }
 
         let mut messages = Vec::new();
-        
+
         // Add system message if configured
         if let Some(system_msg) = &self.config.system_message {
             messages.push(ApiMessage {
@@ -340,7 +340,7 @@ impl AiClient for ChatGpt {
                 content: system_msg,
             });
         }
-        
+
         // Add conversation messages
         for msg in &conversation.messages {
             messages.push(ApiMessage {
@@ -376,7 +376,10 @@ impl AiClient for ChatGpt {
 
         if !response.status().is_success() {
             let status = response.status();
-            let error_text = response.text().await.unwrap_or_else(|_| "Unknown error".to_string());
+            let error_text = response
+                .text()
+                .await
+                .unwrap_or_else(|_| "Unknown error".to_string());
             return Err(ClientError::Api(ApiError {
                 message: format!("OpenAI API error ({}): {}", status, error_text),
                 status_code: Some(status.as_u16()),
@@ -387,65 +390,77 @@ impl AiClient for ChatGpt {
         // Parse SSE stream
         let sse_stream = sse_stream(response);
         let start_time = Arc::new(std::sync::Mutex::new(Instant::now()));
-        
-        let stream = sse_stream
-            .filter_map(move |event| {
-                let start_time = Arc::clone(&start_time);
-                async move {
-                    match event {
-                        Ok(sse_event) => {
-                            // Skip non-data events
-                            if sse_event.data.trim() == "[DONE]" {
-                                return None;
-                            }
-                            
-                            // Parse the JSON data
-                            match serde_json::from_str::<StreamResponse>(&sse_event.data) {
-                                Ok(response) => {
-                                    if let Some(choice) = response.choices.first() {
-                                        let content = choice.delta.content.clone().unwrap_or_default();
-                                        let finished = choice.finish_reason.is_some();
-                                        
-                                        // Build metadata if this is the final chunk
-                                        let metadata = if finished {
-                                            let latency_ms = start_time.lock().unwrap().elapsed().as_millis() as u64;
-                                            Some(ResponseMetadata {
-                                                model_used: response.model,
-                                                prompt_tokens: response.usage.as_ref().and_then(|u| u.prompt_tokens),
-                                                completion_tokens: response.usage.as_ref().and_then(|u| u.completion_tokens),
-                                                total_tokens: response.usage.as_ref().and_then(|u| u.total_tokens),
-                                                finish_reason: choice.finish_reason.clone(),
-                                                safety_ratings: None,
-                                                request_id: response.id,
-                                                latency_ms: Some(latency_ms),
-                                            })
-                                        } else {
-                                            None
-                                        };
-                                        
-                                        Some(Ok(StreamChunk {
-                                            content,
-                                            finished,
-                                            metadata,
-                                        }))
+
+        let stream = sse_stream.filter_map(move |event| {
+            let start_time = Arc::clone(&start_time);
+            async move {
+                match event {
+                    Ok(sse_event) => {
+                        // Skip non-data events
+                        if sse_event.data.trim() == "[DONE]" {
+                            return None;
+                        }
+
+                        // Parse the JSON data
+                        match serde_json::from_str::<StreamResponse>(&sse_event.data) {
+                            Ok(response) => {
+                                if let Some(choice) = response.choices.first() {
+                                    let content = choice.delta.content.clone().unwrap_or_default();
+                                    let finished = choice.finish_reason.is_some();
+
+                                    // Build metadata if this is the final chunk
+                                    let metadata = if finished {
+                                        let latency_ms =
+                                            start_time.lock().unwrap().elapsed().as_millis() as u64;
+                                        Some(ResponseMetadata {
+                                            model_used: response.model,
+                                            prompt_tokens: response
+                                                .usage
+                                                .as_ref()
+                                                .and_then(|u| u.prompt_tokens),
+                                            completion_tokens: response
+                                                .usage
+                                                .as_ref()
+                                                .and_then(|u| u.completion_tokens),
+                                            total_tokens: response
+                                                .usage
+                                                .as_ref()
+                                                .and_then(|u| u.total_tokens),
+                                            finish_reason: choice.finish_reason.clone(),
+                                            safety_ratings: None,
+                                            request_id: response.id,
+                                            latency_ms: Some(latency_ms),
+                                        })
                                     } else {
                                         None
-                                    }
-                                }
-                                Err(e) => {
-                                    // Log parsing error but continue stream
-                                    eprintln!("Failed to parse SSE data: {}, data: {}", e, sse_event.data);
+                                    };
+
+                                    Some(Ok(StreamChunk {
+                                        content,
+                                        finished,
+                                        metadata,
+                                    }))
+                                } else {
                                     None
                                 }
                             }
+                            Err(e) => {
+                                // Log parsing error but continue stream
+                                eprintln!(
+                                    "Failed to parse SSE data: {}, data: {}",
+                                    e, sse_event.data
+                                );
+                                None
+                            }
                         }
-                        Err(e) => Some(Err(ClientError::Stream(crate::StreamError {
-                            message: format!("SSE stream error: {}", e),
-                            error_type: crate::StreamErrorType::Other,
-                        }))),
                     }
+                    Err(e) => Some(Err(ClientError::Stream(crate::StreamError {
+                        message: format!("SSE stream error: {}", e),
+                        error_type: crate::StreamErrorType::Other,
+                    }))),
                 }
-            });
+            }
+        });
 
         Ok(Box::pin(stream))
     }

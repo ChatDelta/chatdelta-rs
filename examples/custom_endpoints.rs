@@ -15,7 +15,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let azure_client = create_client(
         "openai",
-        std::env::var("AZURE_OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        &std::env::var("AZURE_OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
         "gpt-6-luna", // Model name (deployment name for Azure)
         azure_config,
     )?;
@@ -34,9 +34,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build();
 
     let local_client = create_client(
-        "openai", // Use OpenAI client for OpenAI-compatible APIs
+        "openai",                  // Use OpenAI client for OpenAI-compatible APIs
         "no-key-needed-for-local", // Local servers often don't need API keys
-        "llama2", // Or any model available on your local server
+        "llama2",                  // Or any model available on your local server
         local_config,
     )?;
 
@@ -55,7 +55,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let gateway_client = create_client(
         "openai",
-        std::env::var("COMPANY_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        &std::env::var("COMPANY_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
         "gpt-6-luna",
         gateway_config,
     )?;

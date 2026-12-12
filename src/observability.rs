@@ -3,21 +3,20 @@
 use crate::ClientMetrics;
 use std::sync::Arc;
 use tracing::{info, Level};
-use tracing_subscriber::{EnvFilter, fmt, prelude::*};
+use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 
 #[cfg(feature = "metrics-export")]
-use prometheus::{Encoder, TextEncoder, Registry, Counter, Histogram, HistogramOpts, CounterOpts};
+use prometheus::{Counter, CounterOpts, Encoder, Histogram, HistogramOpts, Registry, TextEncoder};
 
 #[cfg(feature = "metrics-export")]
 use opentelemetry::{
-    metrics::{Meter, Counter as OtelCounter, Histogram as OtelHistogram},
+    metrics::{Counter as OtelCounter, Histogram as OtelHistogram, Meter},
     KeyValue,
 };
 
 /// Initialize tracing with structured logging
 pub fn init_tracing() {
-    let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info"));
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
 
     let fmt_layer = fmt::layer()
         .with_target(false)
@@ -59,34 +58,45 @@ impl PrometheusExporter {
     pub fn new() -> Result<Self, Box<dyn std::error::Error>> {
         let registry = Registry::new();
 
-        let requests_total = Counter::with_opts(
-            CounterOpts::new("chatdelta_requests_total", "Total number of API requests")
-        )?;
+        let requests_total = Counter::with_opts(CounterOpts::new(
+            "chatdelta_requests_total",
+            "Total number of API requests",
+        ))?;
 
-        let requests_successful = Counter::with_opts(
-            CounterOpts::new("chatdelta_requests_successful", "Number of successful API requests")
-        )?;
+        let requests_successful = Counter::with_opts(CounterOpts::new(
+            "chatdelta_requests_successful",
+            "Number of successful API requests",
+        ))?;
 
-        let requests_failed = Counter::with_opts(
-            CounterOpts::new("chatdelta_requests_failed", "Number of failed API requests")
-        )?;
+        let requests_failed = Counter::with_opts(CounterOpts::new(
+            "chatdelta_requests_failed",
+            "Number of failed API requests",
+        ))?;
 
         let request_duration = Histogram::with_opts(
-            HistogramOpts::new("chatdelta_request_duration_ms", "Request duration in milliseconds")
-                .buckets(vec![10.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 2500.0, 5000.0, 10000.0])
+            HistogramOpts::new(
+                "chatdelta_request_duration_ms",
+                "Request duration in milliseconds",
+            )
+            .buckets(vec![
+                10.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 2500.0, 5000.0, 10000.0,
+            ]),
         )?;
 
-        let tokens_used = Counter::with_opts(
-            CounterOpts::new("chatdelta_tokens_used_total", "Total tokens consumed")
-        )?;
+        let tokens_used = Counter::with_opts(CounterOpts::new(
+            "chatdelta_tokens_used_total",
+            "Total tokens consumed",
+        ))?;
 
-        let cache_hits = Counter::with_opts(
-            CounterOpts::new("chatdelta_cache_hits_total", "Total cache hits")
-        )?;
+        let cache_hits = Counter::with_opts(CounterOpts::new(
+            "chatdelta_cache_hits_total",
+            "Total cache hits",
+        ))?;
 
-        let cache_misses = Counter::with_opts(
-            CounterOpts::new("chatdelta_cache_misses_total", "Total cache misses")
-        )?;
+        let cache_misses = Counter::with_opts(CounterOpts::new(
+            "chatdelta_cache_misses_total",
+            "Total cache misses",
+        ))?;
 
         registry.register(Box::new(requests_total.clone()))?;
         registry.register(Box::new(requests_successful.clone()))?;
@@ -115,24 +125,18 @@ impl PrometheusExporter {
         let snapshot = metrics.snapshot();
 
         // Set counters to current values
-        self.requests_total.inc_by(
-            snapshot.requests_total as f64 - self.requests_total.get()
-        );
-        self.requests_successful.inc_by(
-            snapshot.requests_successful as f64 - self.requests_successful.get()
-        );
-        self.requests_failed.inc_by(
-            snapshot.requests_failed as f64 - self.requests_failed.get()
-        );
-        self.tokens_used.inc_by(
-            snapshot.total_tokens_used as f64 - self.tokens_used.get()
-        );
-        self.cache_hits.inc_by(
-            snapshot.cache_hits as f64 - self.cache_hits.get()
-        );
-        self.cache_misses.inc_by(
-            snapshot.cache_misses as f64 - self.cache_misses.get()
-        );
+        self.requests_total
+            .inc_by(snapshot.requests_total as f64 - self.requests_total.get());
+        self.requests_successful
+            .inc_by(snapshot.requests_successful as f64 - self.requests_successful.get());
+        self.requests_failed
+            .inc_by(snapshot.requests_failed as f64 - self.requests_failed.get());
+        self.tokens_used
+            .inc_by(snapshot.total_tokens_used as f64 - self.tokens_used.get());
+        self.cache_hits
+            .inc_by(snapshot.cache_hits as f64 - self.cache_hits.get());
+        self.cache_misses
+            .inc_by(snapshot.cache_misses as f64 - self.cache_misses.get());
 
         // Update histogram with average latency if we have requests
         if snapshot.requests_total > 0 {

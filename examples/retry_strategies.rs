@@ -16,7 +16,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let client = create_client(
         "openai",
-        std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        &std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
         "gpt-6-luna",
         fixed_config,
     )?;
@@ -33,7 +33,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let client = create_client(
         "openai",
-        std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        &std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
         "gpt-6-luna",
         linear_config,
     )?;
@@ -50,7 +50,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let client = create_client(
         "openai",
-        std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        &std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
         "gpt-6-luna",
         exponential_config,
     )?;
@@ -62,12 +62,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let jitter_config = ClientConfig::builder()
         .timeout(Duration::from_secs(10))
         .retries(4)
-        .retry_strategy(RetryStrategy::ExponentialWithJitter(Duration::from_millis(500)))
+        .retry_strategy(RetryStrategy::ExponentialWithJitter(Duration::from_millis(
+            500,
+        )))
         .build();
 
     let client = create_client(
         "openai",
-        std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        &std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
         "gpt-6-luna",
         jitter_config,
     )?;
@@ -83,7 +85,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let critical_client = create_client(
         "openai",
-        std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        &std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
         "gpt-6-luna",
         aggressive_config,
     )?;
@@ -99,7 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let rate_limited_client = create_client(
         "openai",
-        std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
+        &std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "demo-key".to_string()),
         "gpt-6-luna",
         conservative_config,
     )?;

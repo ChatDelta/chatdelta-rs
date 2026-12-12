@@ -3,12 +3,12 @@
 //! This module provides reusable components for retry logic, request/response processing,
 //! and common HTTP client configuration across all AI providers.
 
-use crate::{ClientError, ClientConfig};
+use crate::{ClientConfig, ClientError};
 use async_trait::async_trait;
-use reqwest::{Client, Response, RequestBuilder};
+use reqwest::{Client, RequestBuilder, Response};
 use std::time::Duration;
 use tokio::time::sleep;
-use tracing::{debug, warn, instrument};
+use tracing::{debug, instrument, warn};
 
 /// Trait for provider-specific request processing
 #[async_trait]
@@ -43,10 +43,7 @@ impl MiddlewareClient {
 
     /// Execute request with retry logic
     #[instrument(skip(self, request_fn), fields(provider = %self.provider_name))]
-    pub async fn execute_with_retry<F, Fut, T>(
-        &self,
-        mut request_fn: F,
-    ) -> Result<T, ClientError>
+    pub async fn execute_with_retry<F, Fut, T>(&self, mut request_fn: F) -> Result<T, ClientError>
     where
         F: FnMut() -> Fut,
         Fut: std::future::Future<Output = Result<T, ClientError>>,
@@ -66,7 +63,10 @@ impl MiddlewareClient {
                 }
                 Err(err) if self.should_retry(&err) => {
                     let delay = self.get_retry_delay(attempts);
-                    warn!("Request failed (attempt {}), retrying in {:?}: {}", attempts, delay, err);
+                    warn!(
+                        "Request failed (attempt {}), retrying in {:?}: {}",
+                        attempts, delay, err
+                    );
                     sleep(delay).await;
                 }
                 Err(err) => {
@@ -83,16 +83,15 @@ impl MiddlewareClient {
             ClientError::Network(net_err) => {
                 matches!(
                     net_err.error_type,
-                    crate::NetworkErrorType::Timeout |
-                    crate::NetworkErrorType::ConnectionFailed |
-                    crate::NetworkErrorType::ConnectionReset
+                    crate::NetworkErrorType::Timeout
+                        | crate::NetworkErrorType::ConnectionFailed
+                        | crate::NetworkErrorType::ConnectionReset
                 )
             }
             ClientError::Api(api_err) => {
                 matches!(
                     api_err.error_type,
-                    crate::ApiErrorType::RateLimit |
-                    crate::ApiErrorType::ServerError
+                    crate::ApiErrorType::RateLimit | crate::ApiErrorType::ServerError
                 )
             }
             _ => false,
@@ -117,9 +116,9 @@ impl MiddlewareClient {
 
 /// Common streaming utilities
 pub mod streaming {
-    use crate::{StreamChunk, ClientError};
+    use crate::{ClientError, StreamChunk};
     use futures::stream::{Stream, StreamExt};
-    
+
     use tokio::sync::mpsc;
     use tracing::error;
 

@@ -71,10 +71,7 @@ impl AiClient for MockClient {
             .unwrap_or_else(|| Ok("mock response".to_string()))
     }
 
-    async fn send_conversation(
-        &self,
-        _conversation: &Conversation,
-    ) -> Result<String, ClientError> {
+    async fn send_conversation(&self, _conversation: &Conversation) -> Result<String, ClientError> {
         self.responses
             .lock()
             .unwrap()

@@ -38,8 +38,8 @@ pub mod http;
 pub mod metrics;
 pub mod middleware;
 pub mod observability;
-pub mod utils;
 mod sse;
+pub mod utils;
 
 #[cfg(feature = "orchestration")]
 pub mod orchestration;
@@ -52,15 +52,15 @@ pub mod mock;
 
 pub use clients::*;
 pub use error::*;
-pub use http::{HttpConfig, get_provider_client, SHARED_CLIENT};
+pub use http::{get_provider_client, HttpConfig, SHARED_CLIENT};
 pub use metrics::{ClientMetrics, MetricsSnapshot, RequestTimer};
 pub use utils::{execute_with_retry, RetryStrategy};
 
 #[cfg(feature = "orchestration")]
-pub use orchestration::{AiOrchestrator, FusedResponse, OrchestrationStrategy, ModelCapabilities};
+pub use orchestration::{AiOrchestrator, FusedResponse, ModelCapabilities, OrchestrationStrategy};
 
 #[cfg(feature = "prompt-optimization")]
-pub use prompt_optimizer::{PromptOptimizer, OptimizedPrompt};
+pub use prompt_optimizer::{OptimizedPrompt, PromptOptimizer};
 
 #[cfg(feature = "mock")]
 pub use mock::MockClient;
@@ -355,18 +355,18 @@ pub struct StreamChunk {
 }
 
 /// A session for managing multi-turn conversations with an AI client.
-/// 
+///
 /// Automatically maintains conversation history and handles context management.
-/// 
+///
 /// # Example
-/// 
+///
 /// ```no_run
 /// # use chatdelta::{ChatSession, create_client, ClientConfig};
 /// # #[tokio::main]
 /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let client = create_client("openai", "key", "gpt-6-luna", ClientConfig::default())?;
 /// let mut session = ChatSession::with_system_message(client, "You are a helpful assistant.");
-/// 
+///
 /// let response1 = session.send("What is Rust?").await?;
 /// let response2 = session.send("What are its main features?").await?; // Remembers context
 /// # Ok(())
@@ -400,10 +400,10 @@ impl ChatSession {
     pub async fn send<S: Into<String>>(&mut self, message: S) -> Result<String, ClientError> {
         let user_msg = message.into();
         self.conversation.add_user(user_msg);
-        
+
         let response = self.client.send_conversation(&self.conversation).await?;
         self.conversation.add_assistant(&response);
-        
+
         Ok(response)
     }
 
@@ -414,13 +414,13 @@ impl ChatSession {
     ) -> Result<AiResponse, ClientError> {
         let user_msg = message.into();
         self.conversation.add_user(user_msg);
-        
+
         let response = self
             .client
             .send_conversation_with_metadata(&self.conversation)
             .await?;
         self.conversation.add_assistant(&response.content);
-        
+
         Ok(response)
     }
 
@@ -431,7 +431,7 @@ impl ChatSession {
     ) -> Result<BoxStream<'_, Result<StreamChunk, ClientError>>, ClientError> {
         let user_msg = message.into();
         self.conversation.add_user(user_msg);
-        
+
         self.client.stream_conversation(&self.conversation).await
     }
 
@@ -511,7 +511,7 @@ pub trait AiClient: Send + Sync {
         };
         self.send_prompt(prompt).await
     }
-    
+
     /// Sends a prompt and streams the response in chunks
     async fn send_prompt_streaming(
         &self,
@@ -524,10 +524,13 @@ pub trait AiClient: Send + Sync {
             content: response,
             finished: true,
             metadata: None,
-        }).map_err(|_| ClientError::Stream(crate::StreamError {
-            message: "Failed to send stream chunk".into(),
-            error_type: crate::StreamErrorType::Other,
-        }))?;
+        })
+        .map_err(|_| {
+            ClientError::Stream(crate::StreamError {
+                message: "Failed to send stream chunk".into(),
+                error_type: crate::StreamErrorType::Other,
+            })
+        })?;
         Ok(())
     }
 
