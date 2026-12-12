@@ -83,7 +83,7 @@ impl AiClient for ChatGpt {
             #[serde(skip_serializing_if = "Option::is_none")]
             temperature: Option<f32>,
             #[serde(skip_serializing_if = "Option::is_none")]
-            max_tokens: Option<u32>,
+            max_completion_tokens: Option<u32>,
             #[serde(skip_serializing_if = "Option::is_none")]
             top_p: Option<f32>,
             #[serde(skip_serializing_if = "Option::is_none")]
@@ -144,14 +144,16 @@ impl AiClient for ChatGpt {
             });
         }
 
+        // Reasoning models reject sampling params at their default effort.
+        let sampling = !is_reasoning_model(&self.model);
         let body = Request {
             model: &self.model,
             messages,
-            temperature: self.config.temperature,
-            max_tokens: self.config.max_tokens,
-            top_p: self.config.top_p,
-            frequency_penalty: self.config.frequency_penalty,
-            presence_penalty: self.config.presence_penalty,
+            temperature: sampling.then_some(self.config.temperature).flatten(),
+            max_completion_tokens: self.config.max_tokens,
+            top_p: sampling.then_some(self.config.top_p).flatten(),
+            frequency_penalty: sampling.then_some(self.config.frequency_penalty).flatten(),
+            presence_penalty: sampling.then_some(self.config.presence_penalty).flatten(),
         };
 
         let start_time = Instant::now();
@@ -291,7 +293,7 @@ impl AiClient for ChatGpt {
             #[serde(skip_serializing_if = "Option::is_none")]
             temperature: Option<f32>,
             #[serde(skip_serializing_if = "Option::is_none")]
-            max_tokens: Option<u32>,
+            max_completion_tokens: Option<u32>,
             #[serde(skip_serializing_if = "Option::is_none")]
             top_p: Option<f32>,
             #[serde(skip_serializing_if = "Option::is_none")]
@@ -349,15 +351,17 @@ impl AiClient for ChatGpt {
             });
         }
 
+        // Reasoning models reject sampling params at their default effort.
+        let sampling = !is_reasoning_model(&self.model);
         let body = Request {
             model: &self.model,
             messages,
             stream: true,
-            temperature: self.config.temperature,
-            max_tokens: self.config.max_tokens,
-            top_p: self.config.top_p,
-            frequency_penalty: self.config.frequency_penalty,
-            presence_penalty: self.config.presence_penalty,
+            temperature: sampling.then_some(self.config.temperature).flatten(),
+            max_completion_tokens: self.config.max_tokens,
+            top_p: sampling.then_some(self.config.top_p).flatten(),
+            frequency_penalty: sampling.then_some(self.config.frequency_penalty).flatten(),
+            presence_penalty: sampling.then_some(self.config.presence_penalty).flatten(),
         };
 
         let url = if let Some(base_url) = &self.config.base_url {
@@ -463,5 +467,29 @@ impl AiClient for ChatGpt {
         });
 
         Ok(Box::pin(stream))
+    }
+}
+
+/// Whether `model` is an OpenAI reasoning model (GPT-5, GPT-6 or the
+/// o-series). These reject temperature and top_p at their default
+/// reasoning effort, so the client leaves those parameters out.
+fn is_reasoning_model(model: &str) -> bool {
+    let m = model.to_ascii_lowercase();
+    ["gpt-5", "gpt-6", "o1", "o3", "o4"]
+        .iter()
+        .any(|prefix| m.starts_with(prefix))
+}
+
+#[cfg(test)]
+mod reasoning_model_tests {
+    use super::is_reasoning_model;
+
+    #[test]
+    fn detects_reasoning_models() {
+        assert!(is_reasoning_model("gpt-6-luna"));
+        assert!(is_reasoning_model("gpt-6.2-sol"));
+        assert!(is_reasoning_model("o3-mini"));
+        assert!(!is_reasoning_model("gpt-4.1"));
+        assert!(!is_reasoning_model("gpt-4o"));
     }
 }
